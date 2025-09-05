@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Budgie Blitz</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #480ca8, #4cc9f0);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.2);
+      width: 100%;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+    }
+    h1 {
+      margin: 0;
+      font-size: 2.5rem;
+      text-shadow: 2px 2px 4px #000;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      background: #560bad;
+      border: none;
+      color: white;
+      padding: 0.75rem 2rem;
+      border-radius: 12px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+    .btn:hover {
+      background: #3c096c;
+      transform: scale(1.05);
+    }
+    .scoreboard {
+      font-size: 1.4rem;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+    .game {
+      display: grid;
+      gap: 15px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 900px;
+      box-sizing: border-box;
+      justify-content: center;
+    }
+    @media (min-width: 800px) {
+      .game { grid-template-columns: repeat(6, 1fr); }
+    }
+    @media (500px < width <= 799px) {
+      .game { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 499px) {
+      .game { grid-template-columns: repeat(3, 1fr); }
+    }
+    .button {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      background: linear-gradient(135deg, #b5179e, #7209b7);
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+      transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+    }
+    .button.active {
+      background: linear-gradient(135deg, #f72585, #ffafcc);
+      transform: scale(1.1);
+      box-shadow: 0 8px 16px rgba(255, 0, 0, 0.6);
+    }
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-content {
+      background: linear-gradient(135deg, #480ca8, #4cc9f0);
+      color: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+      width: 90%;
+      max-width: 350px;
+    }
+    .modal-content h2 {
+      margin-bottom: 20px;
+    }
+    #cls{margin-top:20px;}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Budgie Blitz</h1>
+    <div class="topbar">
+      <button class="btn" onclick="showModal('difficultyModal')">New Game</button>
+      <div class="scoreboard">Score: <span id="score">0</span></div>
+      <div class="scoreboard">Time: <span id="time">0</span></div>
+      <div class="scoreboard">High Score: <span id="highscore">0</span></div>
+    </div>
+  </header>
+
+  <div class="game" id="game"></div>
+
+  <!-- Game Over Modal -->
+  <div id="gameOverModal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <h2>Game Over!</h2>
+      <p>Your score: <span id="gameOverScore"></span></p>
+      <button class="btn" onclick="showModal('difficultyModal'); hideModal('gameOverModal')">New Game</button>
+      <button class="btn" onclick="hideModal('gameOverModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Difficulty Modal -->
+  <div id="difficultyModal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <h2>Select Difficulty</h2>
+      <button class="btn" onclick="startGame('beginner')">🟢 Beginner</button><br><br>
+      <button class="btn" onclick="startGame('easy')">🟡 Easy</button><br><br>
+      <button class="btn" onclick="startGame('medium')">🟠 Medium</button><br><br>
+      <button class="btn" onclick="startGame('hard')">🔴 Hard</button><br><br>
+      <button class="btn" onclick="startGame('insane')">⚡ Insane</button>
+      <br>
+      <button class="btn" id="cls" onclick="hideModal('difficultyModal')">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById('game');
+    let score = 0;
+    let time = 0;
+    let highScore = localStorage.getItem('budgieBlitzHighScore') || 0;
+    let timerId = null;
+    let spawnId = null;
+    let activeDuration = 1200;
+    let spawnRate = 800;
+
+    document.getElementById('highscore').textContent = highScore;
+
+    const difficulties = {
+      beginner: { time: 90, spawnRate: 1200, activeDuration: 2000 },
+      easy: { time: 60, spawnRate: 900, activeDuration: 1500 },
+      medium: { time: 45, spawnRate: 700, activeDuration: 1200 },
+      hard: { time: 30, spawnRate: 500, activeDuration: 900 },
+      insane: { time: 20, spawnRate: 350, activeDuration: 600 }
+    };
+
+    function hideModal(id) {
+      document.getElementById(id).style.display = 'none';
+      
+    }
+
+    function showModal(id) {
+      document.getElementById(id).style.display = 'flex';
+      stopGame()
+    }
+
+    function startGame(diff) {
+      stopGame();
+      hideModal('difficultyModal');
+      game.innerHTML = '';
+      score = 0;
+      const d = difficulties[diff];
+      time = d.time;
+      spawnRate = d.spawnRate;
+      activeDuration = d.activeDuration;
+      document.getElementById('score').textContent = score;
+      document.getElementById('time').textContent = time;
+
+      for (let i = 0; i < 24; i++) {
+        const btn = document.createElement('div');
+        btn.className = 'button';
+        btn.addEventListener('click', () => {
+          if (time <= 0 || !btn.classList.contains('active')) return;
+          btn.classList.remove('active');
+          clearTimeout(btn.timeout);
+          score++;
+          document.getElementById('score').textContent = score;
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('budgieBlitzHighScore', highScore);
+            document.getElementById('highscore').textContent = highScore;
+          }
+        });
+        game.appendChild(btn);
+      }
+
+      timerId = setInterval(() => {
+        time--;
+        document.getElementById('time').textContent = time;
+        if (time <= 0) {
+          stopGame();
+          document.getElementById('gameOverScore').textContent = score;
+          showModal('gameOverModal');
+        }
+      }, 1000);
+
+      spawnId = setInterval(spawnButton, spawnRate);
+    }
+
+    function spawnButton() {
+      if (time <= 0) return;
+      const inactiveButtons = Array.from(game.children).filter(b => !b.classList.contains('active'));
+      if (inactiveButtons.length === 0) return;
+      const randomBtn = inactiveButtons[Math.floor(Math.random() * inactiveButtons.length)];
+      randomBtn.classList.add('active');
+      randomBtn.timeout = setTimeout(() => {
+        randomBtn.classList.remove('active');
+      }, activeDuration);
+    }
+
+    function stopGame() {
+      if (timerId) clearInterval(timerId);
+      if (spawnId) clearInterval(spawnId);
+      Array.from(game.children).forEach(b => {
+        if (b.timeout) clearTimeout(b.timeout);
+        b.classList.remove('active');
+      });
+      timerId = null;
+      spawnId = null;
+    }
+  </script>
+</body>
+</html>
